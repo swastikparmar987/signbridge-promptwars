@@ -362,6 +362,13 @@ signbridge/
 │   ├── personalization/    # 🙌 Custom Sign Learner
 │   ├── language/, tts/     # 🗣️ Gloss → English and text-to-speech
 │   └── web/                # 🌐 FastAPI backend
+│       ├── app.py          #    app wiring: middleware, static files, routers
+│       ├── routes/         #    system · learn · recognition · language · personalization
+│       ├── runtime.py      #    loaded models, dataset index, service singletons
+│       ├── inference.py    #    prediction, personalization and translation helpers
+│       ├── schemas.py      #    validated request bodies
+│       ├── security.py     #    security headers and rate limiting
+│       └── config.py       #    paths, limits, model locations
 ├── signbridge-web/                 # 💻 Next.js studio frontend
 ├── trained_models/
 │   ├── best_gru_normalized.pth     # 📊 Original baseline (34.84% Top-1)
