@@ -5,7 +5,7 @@
 <br>
 
 [![Live app](https://img.shields.io/badge/Live%20app-signbridge--ebon.vercel.app-FF7A1A?style=for-the-badge&logo=vercel&logoColor=white)](https://signbridge-ebon.vercel.app)
-[![Demo video](https://img.shields.io/badge/Watch-demo%20video-1B1622?style=for-the-badge&logo=youtube&logoColor=FF7A1A)](https://github.com/swastikparmar987/signbridge-promptwars/blob/main/docs/demo.mp4)
+[![Demo video](https://img.shields.io/badge/Watch-demo%20video-1B1622?style=for-the-badge&logo=youtube&logoColor=FF7A1A)](https://signbridge-ebon.vercel.app/demo.mp4)
 
 [![CI](https://github.com/swastikparmar987/signbridge-promptwars/actions/workflows/ci.yml/badge.svg)](https://github.com/swastikparmar987/signbridge-promptwars/actions/workflows/ci.yml)
 ![Signs](https://img.shields.io/badge/ASL%20signs-2%2C731-FF7A1A)
@@ -47,9 +47,9 @@ An estimated **70 million Deaf people** worldwide (World Federation of the Deaf)
 
 <div align="center">
 
-<a href="https://github.com/swastikparmar987/signbridge-promptwars/blob/main/docs/demo.mp4"><img src="docs/assets/demo-poster.jpg" alt="Watch the 54-second SignBridge demo" width="80%"></a>
+<a href="https://signbridge-ebon.vercel.app/demo.mp4"><img src="docs/assets/demo-poster.jpg" alt="Watch the 54-second SignBridge demo" width="80%"></a>
 
-<sub>54-second walkthrough: the story-driven landing page, the three signing modes and the 3D sign dictionary. Click to play.</sub>
+<sub>54-second walkthrough: the story-driven landing page, the three signing modes and the 3D sign dictionary. Click to play in your browser · <a href="docs/demo.mp4">download</a>.</sub>
 
 </div>
 
