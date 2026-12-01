@@ -379,7 +379,8 @@ signbridge/
 ## 🧪 Testing
 
 ```bash
-# Backend: API, security, preprocessing, grammar, continuous decoding (coverage settings in pyproject.toml)
+# Backend: lint, format check, then tests with coverage (settings in pyproject.toml)
+ruff check signbridge tests scripts && ruff format --check signbridge tests scripts
 PYTHONPATH=. pytest --cov=signbridge
 
 # Frontend: lint with strict accessibility rules, unit tests, production build
@@ -388,10 +389,11 @@ cd signbridge-web && npm run lint && npm test && npm run build
 
 | Suite | What it covers | Result |
 |---|---|---|
-| Backend, fresh clone / CI | API endpoints (fake predictor), validation, security headers, rate limiting, preprocessing and 476-D features, ASL grammar, continuous segmentation and decoding | **125 passed**, 22 skipped (need model weights) |
-| Backend, with model weights | Everything above plus real ONNX/PyTorch ensemble, pipeline parity, speech | **152 passed** |
+| Backend, fresh clone / CI | API endpoints (fake predictor), validation, security headers, rate limiting, preprocessing and 476-D features, ASL grammar, continuous decoding, speech fallback | **130 passed**, 22 skipped (need model weights or the dataset) |
+| Backend, with weights and dataset | Everything above plus the real ONNX/PyTorch ensemble, pipeline parity and Kokoro speech | **157 passed** |
 | Frontend | Frame resampling, camera stream attachment, 3D hand-rig maths | **16 passed** |
-| Lint | ESLint with Next.js and strict `jsx-a11y` rules | **0 errors, 0 warnings** |
+| Lint (web) | ESLint with Next.js and strict `jsx-a11y` rules | **0 errors, 0 warnings** |
+| Lint (Python) | `ruff check` (pyflakes, bugbear, pyupgrade, import order, simplify) and `ruff format` | **all checks passed** |
 
 - **CI:** every push runs all of the above on GitHub Actions (`.github/workflows/ci.yml`).
 - **Weight-free by design:** model weights are not in git, so tests that need real checkpoints are skipped with a clear reason in a fresh clone (`tests/conftest.py`).

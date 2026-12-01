@@ -19,7 +19,11 @@ jobs:
           python-version: "3.11"
           cache: pip
       - name: Install dependencies
-        run: pip install -r requirements-render.txt pandas scipy pytest pytest-cov
+        run: pip install -r requirements-render.txt pandas scipy pytest pytest-cov ruff
+      - name: Lint and format check (ruff)
+        run: |
+          ruff check signbridge tests scripts
+          ruff format --check signbridge tests scripts
       - name: Run tests with coverage
         env:
           PYTHONPATH: .
