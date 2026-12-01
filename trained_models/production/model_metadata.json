@@ -1,0 +1,47 @@
+{
+  "production_checkpoint": "trained_models/production/best_model.pth",
+  "source_experiment": "exp14c_combined",
+  "source_checkpoint": "trained_models/full_2731/exp14c_combined/best_model.pth",
+  "architecture": "Exp11AdapterClassifier",
+  "backbone": "BiGRUArcFaceClassifier",
+  "input_dimensions": [32, 261],
+  "input_features_per_frame": 261,
+  "sequence_length": 32,
+  "number_of_classes": 2731,
+  "preprocessing": {
+    "feature_representation": "126 landmark coordinates + 126 frame-to-frame velocity + 3D inter-hand displacement + 6D unit palm normals",
+    "wrist_relative_centering": true,
+    "palm_scale_normalization": true,
+    "interhand_displacement": "Palm-scale normalized 3D relative wrist displacement",
+    "palm_orientation_normals": "3D unit cross-product palm normal vectors per hand",
+    "kinematic_skeleton_warp": "0.85x - 1.15x bone perturbation during training",
+    "temporal_resampling": 32
+  },
+  "training_parameters": {
+    "optimizer": "AdamW",
+    "adapter_learning_rate": 0.0001,
+    "gru_learning_rate": 0.000005,
+    "weight_decay": 0.0001,
+    "loss": "ArcFace Cross Entropy Loss",
+    "arcface_margin": 0.35,
+    "arcface_scale": 32.0,
+    "stage1_epochs": 5,
+    "stage2_epochs": 25
+  },
+  "test_metrics": {
+    "test_top1_accuracy": 52.70,
+    "test_top3_accuracy": 71.41,
+    "test_top5_accuracy": 77.46,
+    "macro_f1": 51.87,
+    "val_top1_accuracy": 63.66,
+    "test_samples": 32941
+  },
+  "benchmark_progression": {
+    "exp9_true_arcface": 51.09,
+    "exp11_adapter_velocity": 51.24,
+    "exp13_arcface035_skeletonwarp": 51.41,
+    "exp14a_interhand": 52.60,
+    "exp14b_palm": 52.46,
+    "exp14c_combined": 52.70
+  }
+}
