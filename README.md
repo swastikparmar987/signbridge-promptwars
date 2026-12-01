@@ -45,11 +45,12 @@ An estimated **70 million Deaf people** worldwide (World Federation of the Deaf)
 
 ## 🎬 Demo
 
+https://github.com/user-attachments/assets/ab462a25-40fd-4986-89a7-742088f1cf21
+
 <div align="center">
 
-<a href="https://signbridge-ebon.vercel.app/demo.mp4"><img src="docs/assets/demo-poster.jpg" alt="Watch the 54-second SignBridge demo" width="80%"></a>
-
-<sub>54-second walkthrough: the story-driven landing page, the three signing modes and the 3D sign dictionary. Click to play in your browser · <a href="docs/demo.mp4">download</a>.</sub>
+<sub>54-second walkthrough: the story-driven landing page, the three signing modes and the 3D sign dictionary.<br>
+Video not playing? <a href="https://signbridge-ebon.vercel.app/demo.mp4">Watch it in your browser</a> · <a href="docs/demo.mp4">download</a>.</sub>
 
 </div>
 
