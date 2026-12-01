@@ -1,20 +1,36 @@
----
-title: SignBridge
-emoji: 🤟
-colorFrom: red
-colorTo: yellow
-sdk: docker
-app_port: 3099
-pinned: false
----
-
 <div align="center">
 
 # 🤟 SignBridge
 
 ### Real-time American Sign Language recognition & learning
 
+[![CI](https://github.com/swastikparmar987/signbridge-promptwars/actions/workflows/ci.yml/badge.svg)](https://github.com/swastikparmar987/signbridge-promptwars/actions/workflows/ci.yml)
+
+**🌐 Live app: [signbridge-ebon.vercel.app](https://signbridge-ebon.vercel.app)**
+
 </div>
+
+---
+
+## 🎯 Problem Statement
+
+**Track:** Healthcare & Well-Being (PromptWars x Vantix AI · Open Innovation)
+
+An estimated **70 million Deaf people** worldwide (World Federation of the Deaf), including millions in India, use sign language as their first language, yet almost no one around them can understand it. Certified interpreters are scarce and expensive, so everyday moments such as a doctor's appointment, a pharmacy counter, a bank visit or a classroom question become a barrier. Missed or misunderstood information in a clinic is not an inconvenience; it is a health risk.
+
+**SignBridge removes that barrier with nothing more than a laptop or phone camera:**
+
+1. **Sign → speech, in real time.** The camera tracks both hands, an on-device-friendly ONNX model recognises **2,731 ASL signs**, and an LLM (Groq) turns the sign sequence into a natural English sentence that is spoken aloud.
+2. **Spell anything.** A fingerspelling mode recognises the alphabet letter by letter for names, medicines and places.
+3. **Conversation mode.** Recognition is focused on everyday and healthcare-relevant signs (help, sick, doctor, hospital…) for higher accuracy when it matters.
+4. **Teach the people around you.** A 3D dictionary and practice mode let family, staff and caregivers learn signs, so communication works in both directions.
+5. **Personal signs.** Users can record their own sign variants, which are matched privately per user.
+
+| Who it helps | How |
+|---|---|
+| Deaf and hard-of-hearing people | Be understood instantly at clinics, counters and classrooms without waiting for an interpreter |
+| Doctors, pharmacists, front-desk staff | Understand patients directly and learn key signs |
+| Families and caregivers | Practise and learn ASL with live feedback |
 
 ---
 
@@ -28,6 +44,10 @@ On the full **ASL Citizen test set (32,941 clips from 11 signers never seen in t
 
 ## 📖 Table of Contents
 
+- [🎯 Problem Statement](#-problem-statement)
+- [🧪 Testing](#-testing)
+- [🔒 Security](#-security)
+- [♿ Accessibility](#-accessibility)
 - [🚀 Quick Start](#-quick-start)
 - [✨ Features](#-features)
 - [🧠 Model Architecture](#-model-architecture)
@@ -276,6 +296,39 @@ signbridge/
 ├── requirements.txt
 └── README.md
 ```
+
+---
+
+## 🧪 Testing
+
+```bash
+# Backend: API validation, security, vocabulary, continuous-session logic
+PYTHONPATH=. pytest tests -q --cov=signbridge
+
+# Frontend: unit tests (Node test runner) and production build
+cd signbridge-web && npm test && npm run build
+```
+
+- **CI:** every push runs both suites on GitHub Actions (`.github/workflows/ci.yml`).
+- **Weight-free by design:** model weights are not in git, so tests that need real checkpoints are skipped with a clear reason in a fresh clone (`tests/conftest.py`). With the weights present locally, all 57 backend tests pass.
+- **Security tests** (`tests/test_api_security.py`) cover CORS, request-size limits, upload validation and error-message leakage.
+
+## 🔒 Security
+
+- **No secrets in the repository.** `GROQ_API_KEY` is read from the environment and set as a secret on the host; `.env` is git-ignored.
+- **Locked-down CORS:** an explicit origin allow-list (overridable with `SIGNBRIDGE_CORS_ORIGINS`) and no credentialed cross-origin requests.
+- **Validated inputs:** every request body is a typed Pydantic model with bounded sizes (frames, glosses, text length, `top_k`), enum-checked vocabularies, and a strict pattern for user IDs and voice names.
+- **Safe uploads:** allowed video extensions only, a 50 MB streaming size cap, and temp files that never use the client-supplied filename.
+- **No internal details in errors:** failures are logged server-side and the client receives a generic message, never a stack trace.
+
+## ♿ Accessibility
+
+SignBridge is an accessibility product, and the interface follows the same standard:
+
+- Semantic landmarks (`header`, `nav`, `main`, `section`) and ARIA labels/roles on interactive controls.
+- Full keyboard use: the spacebar switches modes, and toggles and dialogs are reachable and operable without a mouse.
+- Spoken output (Kokoro / browser TTS) alongside on-screen captions, plus a silent mode.
+- High-contrast dark theme with large type for recognised signs and translations.
 
 ---
 

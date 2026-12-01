@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend tests (Python)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install dependencies
+        run: pip install -r requirements-render.txt pandas scipy pytest pytest-cov
+      - name: Run tests with coverage
+        env:
+          PYTHONPATH: .
+        run: pytest tests -q --cov=signbridge --cov-report=term --cov-report=xml
+
+  frontend:
+    name: Frontend tests and build (Next.js)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: signbridge-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm install --no-audit --no-fund
+      - name: Unit tests
+        run: npm test
+      - name: Production build
+        run: npm run build
