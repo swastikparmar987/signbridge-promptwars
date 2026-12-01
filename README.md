@@ -379,21 +379,30 @@ signbridge/
 ## 🧪 Testing
 
 ```bash
-# Backend: API validation, security, vocabulary, continuous-session logic
-PYTHONPATH=. pytest tests -q --cov=signbridge
+# Backend: API, security, preprocessing, grammar, continuous decoding (coverage settings in pyproject.toml)
+PYTHONPATH=. pytest --cov=signbridge
 
-# Frontend: unit tests (Node test runner) and production build
-cd signbridge-web && npm test && npm run build
+# Frontend: lint with strict accessibility rules, unit tests, production build
+cd signbridge-web && npm run lint && npm test && npm run build
 ```
 
-- **CI:** every push runs both suites on GitHub Actions (`.github/workflows/ci.yml`).
-- **Weight-free by design:** model weights are not in git, so tests that need real checkpoints are skipped with a clear reason in a fresh clone (`tests/conftest.py`). With the weights present locally, all 57 backend tests pass.
-- **Security tests** (`tests/test_api_security.py`) cover CORS, request-size limits, upload validation and error-message leakage.
+| Suite | What it covers | Result |
+|---|---|---|
+| Backend, fresh clone / CI | API endpoints (fake predictor), validation, security headers, rate limiting, preprocessing and 476-D features, ASL grammar, continuous segmentation and decoding | **125 passed**, 22 skipped (need model weights) |
+| Backend, with model weights | Everything above plus real ONNX/PyTorch ensemble, pipeline parity, speech | **152 passed** |
+| Frontend | Frame resampling, camera stream attachment, 3D hand-rig maths | **16 passed** |
+| Lint | ESLint with Next.js and strict `jsx-a11y` rules | **0 errors, 0 warnings** |
+
+- **CI:** every push runs all of the above on GitHub Actions (`.github/workflows/ci.yml`).
+- **Weight-free by design:** model weights are not in git, so tests that need real checkpoints are skipped with a clear reason in a fresh clone (`tests/conftest.py`).
+- **Coverage** is measured on the code that serves the live app (offline training scripts are excluded in `pyproject.toml`).
 
 ## 🔒 Security
 
 - **No secrets in the repository.** `GROQ_API_KEY` is read from the environment and set as a secret on the host; `.env` is git-ignored.
 - **Locked-down CORS:** an explicit origin allow-list (overridable with `SIGNBRIDGE_CORS_ORIGINS`) and no credentialed cross-origin requests.
+- **Security headers** on every API and web response (`nosniff`, frame denial, referrer policy, permissions policy, HSTS on the web app; a `default-src 'none'` CSP on the API).
+- **Rate limiting:** per-client sliding-window limits on the expensive endpoints (LLM translation, speech, video analysis), returning `429` with `Retry-After` (`signbridge/web/security.py`).
 - **Validated inputs:** every request body is a typed Pydantic model with bounded sizes (frames, glosses, text length, `top_k`), enum-checked vocabularies, and a strict pattern for user IDs and voice names.
 - **Safe uploads:** allowed video extensions only, a 50 MB streaming size cap, and temp files that never use the client-supplied filename.
 - **No internal details in errors:** failures are logged server-side and the client receives a generic message, never a stack trace.
@@ -402,7 +411,10 @@ cd signbridge-web && npm test && npm run build
 
 SignBridge is an accessibility product, and the interface follows the same standard:
 
-- Semantic landmarks (`header`, `nav`, `main`, `section`) and ARIA labels/roles on interactive controls.
+- Enforced in CI: the strict `jsx-a11y` ESLint rule set runs on every push with zero findings.
+- A "Skip to main content" link, `main` landmarks on every screen, and ARIA labels on icon-only controls.
+- Recognised signs, translations and fingerspelled text are announced to screen readers through `aria-live` regions.
+- Labelled form fields, and keyboard-operable upload and 3D hand-guide controls.
 - Full keyboard use: the spacebar switches modes, and toggles and dialogs are reachable and operable without a mouse.
 - Spoken output (Kokoro / browser TTS) alongside on-screen captions, plus a silent mode.
 - High-contrast dark theme with large type for recognised signs and translations.
