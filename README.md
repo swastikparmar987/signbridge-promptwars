@@ -281,18 +281,18 @@ signbridge/
 
 ## 🛠️ Development & Deployment
 
-SignBridge is deployed on **Google Cloud Run** as a single container (FastAPI backend + Next.js frontend, see `Dockerfile` and `scripts/start_app.sh`).
+**🌐 Live app:** https://signbridge-ebon.vercel.app (landing page at `/`, studio at `/app`)
 
-```bash
-gcloud auth login
-gcloud config set project <your-project-id>
-./scripts/deploy_cloud_run.sh
-```
+| Part | Host | Config |
+|---|---|---|
+| Next.js frontend (`signbridge-web/`) | Vercel | Root directory `signbridge-web`; env `SIGNBRIDGE_API_URL` = backend URL (proxies `/api/*`) |
+| FastAPI backend (`signbridge/`) | Render (Docker) | `render.yaml` + `Dockerfile.render`: torch-free ONNX Runtime, INT8 Ensemble V2 |
 
-**Model weights are not stored in git** so the repository stays small. Place the trained checkpoints under `trained_models/` locally
-(`full_2731/ensemble_v2/*.onnx`, `full_2731/exp16_kinematic_conformer/best_model.pth`, `full_2731/exp17_pyramid_bigru/best_model.pth`,
-`production/`, `fingerspelling/`) before deploying: `gcloud run deploy --source .` uploads them via `.gcloudignore`, while `.gitignore`
-keeps them out of the repo. The MediaPipe Hands runtime and Kokoro TTS voices are downloaded during the Docker build.
+**Model weights are not stored in git** so the repository stays small. `Dockerfile.render` downloads the ONNX ensemble, exemplars and
+fingerspelling weights from the Hugging Face model repo [`paparoach2/signbridge-models`](https://huggingface.co/paparoach2/signbridge-models)
+at build time. Set `GROQ_API_KEY` as a secret on the backend host.
+
+An all-in-one container (backend + frontend) is also provided in `Dockerfile` with `scripts/deploy_cloud_run.sh` for Google Cloud Run.
 
 ---
 
