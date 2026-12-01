@@ -76,7 +76,7 @@ An estimated **70 million Deaf people** worldwide (World Federation of the Deaf)
 flowchart LR
     A["📷 Camera<br/>any webcam"] --> B["✋ MediaPipe Hands<br/>in the browser<br/>21 points × 2 hands"]
     B --> C["📐 Kinematic encoder<br/>476 features per frame<br/>(shape, motion, hand-to-hand)"]
-    C --> D🧠 Ensemble V2<br/>Conformer + Pyramid BiGRU<br/>ONNX INT8
+    C --> D(["🧠 Ensemble V2<br/>Conformer + Pyramid BiGRU<br/>ONNX INT8"])
     D -->|NO_SIGN gate| E["🔤 Glosses<br/>HELLO · HOW · YOU"]
     E --> F["💬 Groq LLM<br/>ASL grammar → English"]
     F --> G["🔊 Speech + captions<br/>“Hello, how are you?”"]
