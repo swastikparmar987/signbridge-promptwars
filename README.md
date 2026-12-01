@@ -1,12 +1,21 @@
 <div align="center">
 
-# 🤟 SignBridge
+<img src="docs/assets/banner.jpg" alt="SignBridge: real-time American Sign Language to natural speech, with just a camera" width="100%">
 
-### Real-time American Sign Language recognition & learning
+<br>
+
+[![Live app](https://img.shields.io/badge/Live%20app-signbridge--ebon.vercel.app-FF7A1A?style=for-the-badge&logo=vercel&logoColor=white)](https://signbridge-ebon.vercel.app)
+[![Demo video](https://img.shields.io/badge/Watch-demo%20video-1B1622?style=for-the-badge&logo=youtube&logoColor=FF7A1A)](https://github.com/swastikparmar987/signbridge-promptwars/blob/main/docs/demo.mp4)
 
 [![CI](https://github.com/swastikparmar987/signbridge-promptwars/actions/workflows/ci.yml/badge.svg)](https://github.com/swastikparmar987/signbridge-promptwars/actions/workflows/ci.yml)
+![Signs](https://img.shields.io/badge/ASL%20signs-2%2C731-FF7A1A)
+![Top-1](https://img.shields.io/badge/test%20top--1-71.9%25-FF7A1A)
+![Latency](https://img.shields.io/badge/latency-~12%20ms-FF7A1A)
+![Python](https://img.shields.io/badge/FastAPI-Python%203.11-3776AB?logo=python&logoColor=white)
+![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs)
+![ONNX](https://img.shields.io/badge/ONNX%20Runtime-INT8-005CED?logo=onnx&logoColor=white)
 
-**🌐 Live app: [signbridge-ebon.vercel.app](https://signbridge-ebon.vercel.app)**
+**Sign in front of any camera. SignBridge recognises your signs and speaks them as natural English.**
 
 </div>
 
@@ -34,6 +43,79 @@ An estimated **70 million Deaf people** worldwide (World Federation of the Deaf)
 
 ---
 
+## 🎬 Demo
+
+<div align="center">
+
+<a href="https://github.com/swastikparmar987/signbridge-promptwars/blob/main/docs/demo.mp4"><img src="docs/assets/demo-poster.jpg" alt="Watch the 54-second SignBridge demo" width="80%"></a>
+
+<sub>54-second walkthrough: the story-driven landing page, the three signing modes and the 3D sign dictionary. Click to play.</sub>
+
+</div>
+
+## 📸 Screenshots
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/landing-entry.jpg" alt="Entry screen with the SignBridge logo"><br><sub><b>Entry.</b> Choose to watch with sound or in silence.</sub></td>
+<td width="50%"><img src="docs/screenshots/landing-silence.jpg" alt="The silence chapter: most of the world was never taught to listen with its eyes"><br><sub><b>The problem.</b> 70M people sign; almost no one around them can read it.</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/landing-hello.jpg" alt="Signer's hand signs Hello and light bridges to the listener"><br><sub><b>The bridge.</b> A 3D hand signs <i>Hello</i>; the meaning travels to the listener.</sub></td>
+<td><img src="docs/screenshots/landing-love.jpg" alt="Both hands sign I love you"><br><sub><b>Every movement, understood.</b> Shape and motion, not just a pose.</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/app-modes.jpg" alt="Mode picker: Words, Continuous, Fingerspelling"><br><sub><b>Three ways to sign.</b> Single words, whole sentences, or letter by letter.</sub></td>
+<td><img src="docs/screenshots/dictionary-3d.jpg" alt="3D sign dictionary showing FRIEND"><br><sub><b>3D dictionary.</b> Learn any of 2,731 signs from an animated hand, then practise on camera.</sub></td>
+</tr>
+</table>
+
+## 🧭 How It Works
+
+```mermaid
+flowchart LR
+    A["📷 Camera<br/>any webcam"] --> B["✋ MediaPipe Hands<br/>in the browser<br/>21 points × 2 hands"]
+    B --> C["📐 Kinematic encoder<br/>476 features per frame<br/>(shape, motion, hand-to-hand)"]
+    C --> D🧠 Ensemble V2<br/>Conformer + Pyramid BiGRU<br/>ONNX INT8
+    D -->|NO_SIGN gate| E["🔤 Glosses<br/>HELLO · HOW · YOU"]
+    E --> F["💬 Groq LLM<br/>ASL grammar → English"]
+    F --> G["🔊 Speech + captions<br/>“Hello, how are you?”"]
+    style D fill:#FF7A1A,stroke:#FF7A1A,color:#fff
+```
+
+<details>
+<summary><b>Deployment architecture</b></summary>
+
+```mermaid
+flowchart TB
+    subgraph Browser["User's browser"]
+        UI["Next.js studio<br/>landing · live · dictionary · practice"]
+        MP["MediaPipe Hands (WASM)<br/>runs on the device"]
+    end
+    subgraph Vercel["Vercel"]
+        FE["Next.js frontend<br/>proxies /api/*"]
+    end
+    subgraph Render["Render (Docker)"]
+        API["FastAPI backend<br/>validated, size-bounded endpoints"]
+        ORT["ONNX Runtime<br/>Ensemble V2 INT8"]
+        FS["Fingerspelling MLP"]
+    end
+    HF[("Hugging Face Hub<br/>model weights")]
+    GROQ["Groq API<br/>sentence generation"]
+    UI --> MP
+    MP -- "landmarks (JSON)" --> FE --> API
+    API --> ORT
+    API --> FS
+    API --> GROQ
+    HF -. "downloaded at build" .-> ORT
+```
+
+During live signing only hand **landmarks** (numbers) are sent to the server; the camera feed is never streamed. Video files are uploaded only when you choose Video Analysis.
+
+</details>
+
+---
+
 ## 🤟 What Is SignBridge?
 
 SignBridge is a real-time **American Sign Language (ASL)** recognition system and interactive learning tool. It tracks hand landmarks via MediaPipe, turns them into **476 kinematic features per frame**, classifies **2,731 ASL glosses** with an ensemble of a **Conformer** and a **Pyramid BiGRU** (both with sub-center ArcFace heads and a NO_SIGN detector), and serves everything through a **FastAPI** backend and a **Next.js** studio.
@@ -45,6 +127,9 @@ On the full **ASL Citizen test set (32,941 clips from 11 signers never seen in t
 ## 📖 Table of Contents
 
 - [🎯 Problem Statement](#-problem-statement)
+- [🎬 Demo](#-demo)
+- [📸 Screenshots](#-screenshots)
+- [🧭 How It Works](#-how-it-works)
 - [🧪 Testing](#-testing)
 - [🔒 Security](#-security)
 - [♿ Accessibility](#-accessibility)
@@ -203,16 +288,7 @@ Per-signer Top-1 ranges from 61.8% to 84.8% (Top-5: 84.3% to 97.7%). On 100 rest
 
 ### 📐 Benchmark Progression
 
-```
-Test Top-1
-  72% ┤                                         ●  71.9  Ensemble V2
-  70% ┤                                      ●     70.7  exp16 (476-D kinematic features)
-      ┊                                      ┊
-  52% ┤                           ●  ●  ●  ●       51–52.7  ArcFace, adapters, palm/inter-hand
-  48% ┤            ●  ●  ●                         47.5–49.8  BiGRU + attention, label smoothing
-  36% ┤   ●  ●                                     34.8–36.6  GRU baseline
-      └──────────────────────────────────────────
-```
+<img src="docs/assets/benchmark-progression.png" alt="Test Top-1 accuracy rising from 34.8% (GRU baseline) to 71.9% (Ensemble V2) across 16 experiments" width="100%">
 
 The biggest single jump (**52.70% → 70.66%**) came from replacing raw coordinates with 476-D kinematic features, together with a Conformer encoder and sub-center ArcFace. Describing the hand better mattered far more than further classifier tuning.
 
