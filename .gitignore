@@ -180,3 +180,6 @@ trained_models/tts/
 data/
 dataset/
 signbridge-web/public/mediapipe/
+
+# Coverage reports
+coverage.xml
