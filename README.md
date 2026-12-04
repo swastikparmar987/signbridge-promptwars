@@ -394,6 +394,10 @@ signbridge/
 │       ├── security.py     #    security headers and rate limiting
 │       └── config.py       #    paths, limits, model locations
 ├── signbridge-web/                 # 💻 Next.js studio frontend
+│   ├── app/                        #    routes (the studio lives at /app)
+│   ├── components/                 #    views, studio panels, custom-sign wizard, 3D dictionary
+│   ├── lib/                        #    pure, unit-tested logic (recognition, custom signs, profile)
+│   └── tests/                      #    node:test unit tests
 ├── trained_models/
 │   ├── best_gru_normalized.pth     # 📊 Original baseline (34.84% Top-1)
 │   ├── production/                 # 🛟 Legacy exp5 fallback checkpoint (48.62% Top-1)
@@ -422,7 +426,7 @@ cd signbridge-web && npx tsc --noEmit && npm run lint && npm run test:coverage &
 |---|---|---|
 | Backend, fresh clone / CI | API endpoints (fake predictor), validation, security headers, rate limiting, preprocessing and 476-D features, ASL grammar, continuous decoding, speech fallback, personalization storage and matching, model loading and warm-up | **201 passed**, 24 skipped (need model weights or the dataset) |
 | Backend, with weights and dataset | Everything above plus the real ONNX/PyTorch ensemble, pipeline parity and Kokoro speech | **225 passed** |
-| Frontend | Recognition logic (hand-slot tracking, word-stroke segmentation, confidence formatting), camera errors, hand drawing, profile helpers, frame resampling, camera stream, 3D hand-rig maths | **97 passed**, 96.8% line coverage of `lib/` |
+| Frontend | Recognition logic (hand-slot tracking, word-stroke segmentation, confidence formatting), custom-sign helpers and API response parsing, camera errors, hand drawing, profile helpers, frame resampling, camera stream, 3D hand-rig maths | **122 passed**, 97.2% line coverage of `lib/` |
 | Lint (web) | ESLint with Next.js and strict `jsx-a11y` rules | **0 errors, 0 warnings** |
 | Lint (Python) | `ruff check` (pyflakes, bugbear, pyupgrade, import order, simplify) and `ruff format` | **all checks passed** |
 
