@@ -19,7 +19,7 @@ jobs:
           python-version: "3.11"
           cache: pip
       - name: Install dependencies
-        run: pip install -r requirements-render.txt pandas scipy pytest pytest-cov ruff
+        run: pip install -r requirements-dev.txt scipy
       - name: Lint and format check (ruff)
         run: |
           ruff check signbridge tests scripts
@@ -41,9 +41,11 @@ jobs:
         with:
           node-version: "26"
       - run: npm install --no-audit --no-fund
+      - name: Type check
+        run: npx tsc --noEmit
       - name: Lint (includes strict jsx-a11y accessibility rules)
         run: npm run lint
-      - name: Unit tests
-        run: npm test
+      - name: Unit tests with coverage
+        run: npm run test:coverage
       - name: Production build
         run: npm run build

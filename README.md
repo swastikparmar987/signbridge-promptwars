@@ -43,6 +43,29 @@ An estimated **70 million Deaf people** worldwide (World Federation of the Deaf)
 
 ---
 
+## 🧭 Approach & Logic
+
+SignBridge does more than run a fixed classifier. It makes decisions based on the user's context:
+
+| Context | What SignBridge decides |
+|---|---|
+| **How the user is signing** | Word, Continuous or Fingerspelling mode each use their own model, vocabulary and inference rate (about every 480 ms, 210 ms or 260 ms) |
+| **Hand motion** | In Word mode, a sign starts when the hands move. It ends when they drop, hold still or reach a maximum length, and only that sign's frames are classified |
+| **Hands in view** | Two hand slots track each hand across frames, so one-handed and two-handed signs both work. A missing hand is zero-filled |
+| **Confidence** | A NO_SIGN detector filters out idle movement. Top-5 candidates are shown with confidence, so unsure results are easy to spot |
+| **The individual user** | The Custom Sign Learner adds a user's own sign variants from 3 samples without retraining, and a quality check rejects poor samples |
+| **Turning signs into a sentence** | ASL grammar rules run first and an LLM is the fallback. Offline text-to-speech then speaks the sentence aloud |
+
+### Assumptions
+
+- The user signs **American Sign Language (ASL)**, mainly within the 2,731 ASL Citizen glosses. ISL and BSL are not covered yet.
+- A webcam is available, the lighting is reasonable and the hands are in frame.
+- Recognition uses **hand landmarks only**. Facial expressions and body pose, which carry grammar in ASL, are not modelled.
+- During live recognition only hand landmarks are sent to the server, never video frames. A modern browser with WebAssembly runs MediaPipe on the user's device.
+- The LLM sentence step needs network access. The rule-based grammar path and offline speech work without it.
+
+---
+
 ## 🎬 Demo
 
 https://github.com/user-attachments/assets/ab462a25-40fd-4986-89a7-742088f1cf21
@@ -128,6 +151,7 @@ On the full **ASL Citizen test set (32,941 clips from 11 signers never seen in t
 ## 📖 Table of Contents
 
 - [🎯 Problem Statement](#-problem-statement)
+- [🧭 Approach & Logic](#-approach--logic)
 - [🎬 Demo](#-demo)
 - [📸 Screenshots](#-screenshots)
 - [🧭 How It Works](#-how-it-works)
@@ -391,14 +415,14 @@ ruff check signbridge tests scripts && ruff format --check signbridge tests scri
 PYTHONPATH=. pytest --cov=signbridge
 
 # Frontend: lint with strict accessibility rules, unit tests, production build
-cd signbridge-web && npm run lint && npm test && npm run build
+cd signbridge-web && npx tsc --noEmit && npm run lint && npm run test:coverage && npm run build
 ```
 
 | Suite | What it covers | Result |
 |---|---|---|
-| Backend, fresh clone / CI | API endpoints (fake predictor), validation, security headers, rate limiting, preprocessing and 476-D features, ASL grammar, continuous decoding, speech fallback | **130 passed**, 22 skipped (need model weights or the dataset) |
-| Backend, with weights and dataset | Everything above plus the real ONNX/PyTorch ensemble, pipeline parity and Kokoro speech | **157 passed** |
-| Frontend | Frame resampling, camera stream attachment, 3D hand-rig maths | **16 passed** |
+| Backend, fresh clone / CI | API endpoints (fake predictor), validation, security headers, rate limiting, preprocessing and 476-D features, ASL grammar, continuous decoding, speech fallback, personalization storage and matching, model loading and warm-up | **201 passed**, 24 skipped (need model weights or the dataset) |
+| Backend, with weights and dataset | Everything above plus the real ONNX/PyTorch ensemble, pipeline parity and Kokoro speech | **225 passed** |
+| Frontend | Recognition logic (hand-slot tracking, word-stroke segmentation, confidence formatting), camera errors, hand drawing, profile helpers, frame resampling, camera stream, 3D hand-rig maths | **97 passed**, 96.8% line coverage of `lib/` |
 | Lint (web) | ESLint with Next.js and strict `jsx-a11y` rules | **0 errors, 0 warnings** |
 | Lint (Python) | `ruff check` (pyflakes, bugbear, pyupgrade, import order, simplify) and `ruff format` | **all checks passed** |
 
