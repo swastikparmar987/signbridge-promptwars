@@ -2,23 +2,7 @@
 
 import * as React from "react"
 import { motion, useReducedMotion } from "framer-motion"
-import {
-  ArrowRight,
-  Camera,
-  CameraOff,
-  Check,
-  CheckCircle2,
-  RefreshCw,
-  Hand,
-  Search,
-  AlertCircle,
-  Loader2,
-  Play,
-  Cpu,
-  Plus,
-  HelpCircle,
-  X
-} from "lucide-react"
+import { ArrowRight, Search, Loader2, Play, Cpu, Plus, HelpCircle } from "lucide-react"
 import { toast } from "sonner"
 import {
   clearMediaPipeHandsListener,
@@ -31,28 +15,25 @@ import { useSignBridgeStore } from "@/lib/signbridge-store"
 import { resampleTo32Frames } from "@/lib/frame-sampling"
 import { ensureVideoStream } from "@/lib/video-stream"
 import { SignBridgeMascot } from "@/components/brand/signbridge-mascot"
-
-const QUICK_GLOSSES = [
-  "HELLO",
-  "THANKYOU",
-  "HELP",
-  "NAME",
-  "FRIEND",
-  "WATER",
-  "YES",
-  "NO"
-]
-
-function normalizeCustomGloss(raw: string): string {
-  return raw
-    .trim()
-    .toUpperCase()
-    .replace(/[^A-Z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "")
-    .slice(0, 40)
-}
-
-type WizardStep = "pick" | "record" | "test"
+import { CameraStage } from "@/components/custom-signs/camera-stage"
+import { FeedbackNote } from "@/components/custom-signs/feedback-note"
+import { MySignsPanel } from "@/components/custom-signs/my-signs-panel"
+import { TestResultCard } from "@/components/custom-signs/test-result-card"
+import { WizardStepper, type StepInfo } from "@/components/custom-signs/wizard-stepper"
+import {
+  filterGlossSuggestions,
+  normalizeCustomGloss,
+  packHandsFrame,
+  parseTestPrediction,
+  sampleSavedMessage,
+  summarizeTraining,
+  type LiveTestResult,
+  type PredictionResponse,
+  type SampleFeedback,
+  type SampleResponse,
+  type TrainResponse,
+  type WizardStep
+} from "@/lib/custom-signs"
 
 export function CustomSignsView({
   initialGloss,
@@ -106,18 +87,8 @@ export function CustomSignsView({
   >("idle")
   const [recordProgress, setRecordProgress] = React.useState(0)
   const [isTraining, setIsTraining] = React.useState(false)
-  const [lastFeedback, setLastFeedback] = React.useState<{
-    accepted: boolean
-    score?: number
-    message: string
-  } | null>(null)
-  const [liveTestResult, setLiveTestResult] = React.useState<{
-    gloss: string
-    confidence: number
-    matchedCustom: boolean
-    similarity?: number | null
-    topK: Array<{ gloss: string; confidence: number }>
-  } | null>(null)
+  const [lastFeedback, setLastFeedback] = React.useState<SampleFeedback | null>(null)
+  const [liveTestResult, setLiveTestResult] = React.useState<LiveTestResult | null>(null)
 
   const videoRef = React.useRef<HTMLVideoElement | null>(null)
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null)
@@ -177,14 +148,7 @@ export function CustomSignsView({
     const hands = results.multiHandLandmarks || []
     setIsHandTracked(hands.length > 0)
 
-    const frameLandmarks: number[][] = Array.from({ length: 42 }, () => [0, 0, 0])
-    for (let h = 0; h < Math.min(2, hands.length); h++) {
-      const lm = hands[h]
-      const offset = h * 21
-      for (let i = 0; i < Math.min(21, lm.length); i++) {
-        frameLandmarks[offset + i] = [lm[i].x, lm[i].y, lm[i].z ?? 0]
-      }
-    }
+    const frameLandmarks = packHandsFrame(hands)
 
     if (recordingRef.current) {
       capturedFramesRef.current.push(frameLandmarks)
@@ -318,39 +282,15 @@ export function CustomSignsView({
             top_k: 5
           })
         })
-        const data = await res.json().catch(() => ({}))
+        const data: PredictionResponse & { detail?: string } = await res.json().catch(() => ({}))
         if (!res.ok) {
           toast.error(data?.detail || `Test prediction failed (${res.status})`)
           return
         }
-        const pers = data?.personalization || {}
-        const rawConf = Number(data?.confidence ?? 0)
-        const confPct = rawConf > 0 && rawConf <= 1 ? rawConf * 100 : rawConf
-        const topK = Array.isArray(data?.top_k)
-          ? data.top_k.slice(0, 4).map((item: { gloss?: string; confidence?: number }) => {
-              const c = Number(item?.confidence ?? 0)
-              return {
-                gloss: String(item?.gloss || ""),
-                confidence: c > 0 && c <= 1 ? c * 100 : c
-              }
-            })
-          : []
-        const predictedGloss = String(data?.predicted_gloss || data?.gloss || "")
-        const matchedCustom = Boolean(
-          data?.is_custom_sign || pers?.matched || pers?.personalized
-        )
-        const sim =
-          typeof pers?.personalized_similarity === "number"
-            ? pers.personalized_similarity
-            : null
-        setLiveTestResult({
-          gloss: predictedGloss || "NO_SIGN",
-          confidence: confPct,
-          matchedCustom,
-          similarity: sim,
-          topK
-        })
-        if (matchedCustom) {
+        const { predictedGloss, result } = parseTestPrediction(data)
+        const confPct = result.confidence
+        setLiveTestResult(result)
+        if (result.matchedCustom) {
           toast.success(`Custom Model recognized "${predictedGloss}" (${Math.round(confPct)}%)`)
         } else {
           toast.info(`Predicted "${predictedGloss}" (${Math.round(confPct)}%)`)
@@ -374,7 +314,7 @@ export function CustomSignsView({
         })
       })
 
-      const data = await res.json().catch(() => ({}))
+      const data: SampleResponse = await res.json().catch(() => ({}))
       if (!res.ok) {
         const msg =
           data?.quality?.feedback ||
@@ -389,11 +329,7 @@ export function CustomSignsView({
         return
       }
 
-      const duplicate = Boolean(data?.sample?.duplicate)
-      const total = data?.sample?.total_samples ?? 0
-      const msg = duplicate
-        ? `Duplicate motion ignored for ${targetGloss} (${total} saved)`
-        : `Sample saved for ${targetGloss} · Quality ${Math.round(data?.quality?.score ?? 100)}% (${total}/3)`
+      const { duplicate, total, message: msg } = sampleSavedMessage(targetGloss, data)
 
       setLastFeedback({
         accepted: true,
@@ -484,26 +420,16 @@ export function CustomSignsView({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ user_id: preferences.userId })
       })
-      const data = await res.json().catch(() => ({}))
+      const data: TrainResponse & { detail?: string } = await res.json().catch(() => ({}))
       if (!res.ok) {
         toast.error(data?.detail || `Training failed (${res.status})`)
         return
       }
-      await setPersonalizationEnabled(Boolean(data?.enabled ?? true))
-      const rawTrained = Array.isArray(data?.trained_signs) ? data.trained_signs : []
-      const trainedNames: string[] = rawTrained
-        .map((item: string | { gloss?: string }) =>
-          typeof item === "string" ? item : String(item?.gloss || "")
-        )
-        .filter(Boolean)
-      const totalSigns = Number(data?.total_signs ?? trainedNames.length)
-      const totalSamples = Number(data?.total_samples ?? 0)
-      const msg =
-        totalSigns > 0
-          ? `Custom model trained (${trainedNames.join(", ")} · ${totalSamples} samples) — active in Live Studio!`
-          : "Record samples for at least one custom sign first."
-      setLastFeedback({ accepted: totalSigns > 0, message: msg })
-      if (totalSigns > 0) {
+      const summary = summarizeTraining(data)
+      await setPersonalizationEnabled(summary.enabled)
+      const msg = summary.message
+      setLastFeedback({ accepted: summary.trained, message: msg })
+      if (summary.trained) {
         toast.success(msg)
       } else {
         toast.info(msg)
@@ -562,14 +488,10 @@ export function CustomSignsView({
     [glossQuery]
   )
 
-  const filteredGlosses = React.useMemo(() => {
-    const q = glossQuery.trim().toUpperCase()
-    const trainedNames = customSigns.map((s) => s.gloss.toUpperCase())
-    const mergedQuick = Array.from(new Set([...trainedNames, ...QUICK_GLOSSES]))
-    const source = vocabList.length > 0 ? Array.from(new Set([...trainedNames, ...vocabList])) : mergedQuick
-    if (!q) return mergedQuick
-    return source.filter((g) => g.includes(q)).slice(0, 12)
-  }, [glossQuery, vocabList, customSigns])
+  const filteredGlosses = React.useMemo(
+    () => filterGlossSuggestions(glossQuery, vocabList, customSigns.map((s) => s.gloss)),
+    [glossQuery, vocabList, customSigns]
+  )
 
   const selectedSign = customSigns.find((s) => s.gloss === selectedGloss)
   const savedCount = selectedSign?.active_samples ?? 0
@@ -586,7 +508,7 @@ export function CustomSignsView({
     setStep(sign && sign.active_samples >= 3 && sign.has_prototype ? "test" : "record")
   }
 
-  const steps: Array<{ id: WizardStep; label: string; hint: string; done: boolean }> = [
+  const steps: StepInfo[] = [
     { id: "pick", label: "Pick a sign", hint: selectedGloss || "Choose a word", done: step !== "pick" },
     {
       id: "record",
@@ -598,94 +520,24 @@ export function CustomSignsView({
   ]
 
   const cameraStage = (
-    <div
-      data-tour="custom-camera-stage"
-      className="relative aspect-video w-full rounded-[22px] bg-[#120F1B] border border-white/10 overflow-hidden flex items-center justify-center"
-    >
-      <video
-        ref={videoRef}
-        autoPlay
-        playsInline
-        muted
-        className={`w-full h-full object-cover scale-x-[-1] ${cameraBlocked ? "opacity-0" : "opacity-100"}`}
-      />
-      <canvas
-        ref={canvasRef}
-        className={`pointer-events-none absolute inset-0 w-full h-full object-cover scale-x-[-1] ${cameraBlocked ? "opacity-0" : "opacity-100"}`}
-      />
-
-      <div className="absolute top-3 left-3 z-10 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/65 backdrop-blur-md text-white text-xs font-bold border border-white/15">
-        <Hand className={`w-3.5 h-3.5 ${isHandTracked ? "text-[#1FA968]" : "text-white/50"}`} />
-        <span>{isHandTracked ? "Hands detected" : "Show your hands"}</span>
-      </div>
-
-      <button
-        type="button"
-        data-tour="custom-pause-camera"
-        onClick={() => setIsCameraOn((v) => !v)}
-        aria-label={isCameraOn ? "Pause camera" : "Resume camera"}
-        className="absolute top-3 right-3 z-10 p-2 rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-white/85 hover:text-white cursor-pointer"
-      >
-        {isCameraOn ? <CameraOff className="w-4 h-4" /> : <Camera className="w-4 h-4" />}
-      </button>
-
-      {cameraBlocked && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center text-white">
-          <CameraOff className="w-8 h-8 text-amber-300 mb-2" />
-          <p className="text-sm text-white/80">{cameraError || "Camera paused"}</p>
-        </div>
-      )}
-
-      {countdown !== null && (
-        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/35">
-          <motion.span
-            key={countdown}
-            initial={prefersReduced ? false : { scale: 1.6, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            className="text-7xl sm:text-8xl font-extrabold text-white drop-shadow-lg tabular-nums"
-          >
-            {countdown}
-          </motion.span>
-          <span className="mt-2 text-sm font-bold text-white/85">Get ready…</span>
-        </div>
-      )}
-
-      {recordingState === "recording" && (
-        <div className="absolute bottom-4 inset-x-6 z-20 p-3 rounded-2xl bg-black/80 backdrop-blur-md border border-amber-400 text-white space-y-1.5">
-          <div className="flex items-center justify-between text-xs font-bold">
-            <span className="inline-flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full bg-[#EF4444] animate-pulse" />
-              {captureKind === "test" ? "Sign it now…" : `Sign “${selectedGloss}” now…`}
-            </span>
-            <span className="font-mono tabular-nums">{recordProgress}%</span>
-          </div>
-          <div className="w-full h-1.5 rounded-full bg-white/20 overflow-hidden">
-            <div className="h-full bg-[#E5560B] transition-all duration-75" style={{ width: `${recordProgress}%` }} />
-          </div>
-        </div>
-      )}
-
-      {recordingState === "uploading" && (
-        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-black/80 text-white text-xs font-bold border border-white/15">
-          <Loader2 className="w-4 h-4 animate-spin" />
-          {captureKind === "test" ? "Checking your sign…" : "Checking clip quality…"}
-        </div>
-      )}
-    </div>
+    <CameraStage
+      videoRef={videoRef}
+      canvasRef={canvasRef}
+      isCameraOn={isCameraOn}
+      cameraBlocked={cameraBlocked}
+      cameraError={cameraError}
+      isHandTracked={isHandTracked}
+      countdown={countdown}
+      recordingState={recordingState}
+      recordProgress={recordProgress}
+      captureKind={captureKind}
+      selectedGloss={selectedGloss}
+      prefersReduced={prefersReduced}
+      onToggleCamera={() => setIsCameraOn((v) => !v)}
+    />
   )
 
-  const feedbackNote = lastFeedback && (
-    <div
-      className={`p-3 rounded-2xl border text-xs flex items-start gap-2.5 ${
-        lastFeedback.accepted
-          ? "bg-emerald-500/12 border-emerald-400/30 text-emerald-300"
-          : "bg-rose-500/12 border-rose-400/30 text-rose-300"
-      }`}
-    >
-      {lastFeedback.accepted ? <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" /> : <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />}
-      <span className="font-semibold leading-relaxed">{lastFeedback.message}</span>
-    </div>
-  )
+  const feedbackNote = <FeedbackNote feedback={lastFeedback} />
 
   return (
     <div className="w-full max-w-5xl mx-auto flex flex-col gap-5 pb-12">
@@ -738,42 +590,13 @@ export function CustomSignsView({
       </section>
 
       {/* Stepper */}
-      <nav data-tour="custom-guide" aria-label="Steps" className="grid grid-cols-3 gap-2">
-        {steps.map((s, i) => {
-          const active = step === s.id
-          const reachable = s.id === "pick" || Boolean(selectedGloss)
-          return (
-            <button
-              key={s.id}
-              type="button"
-              disabled={!reachable || busy}
-              onClick={() => setStep(s.id)}
-              aria-current={active ? "step" : undefined}
-              className={`flex items-center gap-3 rounded-2xl border px-3 sm:px-4 py-3 text-left transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
-                active
-                  ? "border-amber-400/60 bg-amber-400/10"
-                  : "border-white/10 bg-[#1B1628]/85 hover:border-white/25"
-              }`}
-            >
-              <span
-                className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-extrabold ${
-                  s.done && !active
-                    ? "bg-emerald-500/20 text-emerald-300"
-                    : active
-                      ? "sb-orange-pill text-white"
-                      : "bg-white/8 text-[#ACA5BC]"
-                }`}
-              >
-                {s.done && !active ? <Check className="w-4 h-4" /> : i + 1}
-              </span>
-              <span className="min-w-0">
-                <span className={`block text-sm font-bold ${active ? "text-[#FAF6F0]" : "text-[#D6D0E2]"}`}>{s.label}</span>
-                <span className="hidden sm:block truncate text-[11px] text-[#ACA5BC]">{s.hint}</span>
-              </span>
-            </button>
-          )
-        })}
-      </nav>
+      <WizardStepper
+        steps={steps}
+        current={step}
+        hasSelection={Boolean(selectedGloss)}
+        busy={busy}
+        onSelect={setStep}
+      />
 
       {/* Step body */}
       <section className="sb-surface-card rounded-[26px] p-5 sm:p-6">
@@ -974,51 +797,7 @@ export function CustomSignsView({
               </motion.button>
             </div>
 
-            {liveTestResult && (
-              <div
-                className={`p-4 rounded-2xl border space-y-3 ${
-                  liveTestResult.gloss === selectedGloss
-                    ? "bg-emerald-500/10 border-emerald-400/35"
-                    : "bg-[#161221] border-amber-400/30"
-                }`}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
-                    {liveTestResult.gloss === selectedGloss ? (
-                      <CheckCircle2 className="w-6 h-6 text-emerald-400" />
-                    ) : (
-                      <AlertCircle className="w-6 h-6 text-amber-300" />
-                    )}
-                    <div>
-                      <div className="font-mono text-lg font-extrabold text-white">{liveTestResult.gloss}</div>
-                      <div className="text-xs text-[#ACA5BC]">
-                        {liveTestResult.gloss === selectedGloss
-                          ? "Got it! That matches the sign you taught."
-                          : `Expected ${selectedGloss}. Try again, or record another clip.`}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {liveTestResult.matchedCustom && (
-                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">
-                        Your model ✓
-                      </span>
-                    )}
-                    <span className="font-mono text-sm font-bold text-amber-300">{Math.round(liveTestResult.confidence)}%</span>
-                  </div>
-                </div>
-                {liveTestResult.topK.length > 1 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    <span className="text-[11px] text-[#7E7890] mr-1">Also considered:</span>
-                    {liveTestResult.topK.slice(1).map((cand) => (
-                      <span key={cand.gloss} className="rounded-full bg-[#221C31] px-2.5 py-0.5 text-[11px] font-medium text-[#C8C2D6]">
-                        {cand.gloss} · {Math.round(cand.confidence)}%
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
+            {liveTestResult && <TestResultCard result={liveTestResult} expectedGloss={selectedGloss} />}
 
             {feedbackNote}
 
@@ -1052,77 +831,15 @@ export function CustomSignsView({
       </section>
 
       {/* My signs */}
-      <section data-tour="custom-saved-panel" className="rounded-[22px] border border-white/10 bg-[#1B1628]/85 px-4 sm:px-5 py-4 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <h2 className="text-sm font-extrabold text-[#FAF6F0]">My signs</h2>
-            <span className="text-[11px] text-[#7E7890]">{customSigns.length} saved</span>
-          </div>
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              data-tour="custom-refresh"
-              onClick={() => void refreshPersonalization()}
-              aria-label="Refresh my signs"
-              className="p-1.5 rounded-full text-[#ACA5BC] hover:text-amber-400 cursor-pointer"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-            </button>
-            {customSigns.length > 0 && (
-              <button
-                type="button"
-                onClick={() => void handleResetAll()}
-                className="text-xs font-bold text-[#EF4444]/85 hover:text-[#EF4444] hover:underline cursor-pointer"
-              >
-                Reset all
-              </button>
-            )}
-          </div>
-        </div>
-
-        {customSigns.length === 0 ? (
-          <p className="text-xs text-[#ACA5BC]">Signs you teach will show up here.</p>
-        ) : (
-          <div className="flex flex-wrap gap-2">
-            {customSigns.map((sign) => {
-              const learned = sign.active_samples >= 3 && sign.has_prototype
-              const selected = selectedGloss === sign.gloss
-              return (
-                <div
-                  key={sign.gloss}
-                  className={`group inline-flex items-center gap-2 rounded-full border pl-3.5 pr-1.5 py-1 transition ${
-                    selected ? "border-amber-400/60 bg-amber-400/10" : "border-white/10 bg-[#161221] hover:border-white/25"
-                  }`}
-                >
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => goToSign(sign.gloss)}
-                    className="inline-flex items-center gap-2 text-left cursor-pointer disabled:cursor-not-allowed"
-                  >
-                    <span className="font-mono text-xs font-extrabold text-[#FAF6F0]">{sign.gloss}</span>
-                    {learned ? (
-                      <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-emerald-300">
-                        <Check className="w-3 h-3" /> Ready
-                      </span>
-                    ) : (
-                      <span className="text-[11px] font-bold text-amber-300">{sign.active_samples}/3</span>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleForgetSign(sign.gloss)}
-                    aria-label={`Delete custom sign ${sign.gloss}`}
-                    className="p-1 rounded-full text-[#7E7890] opacity-60 group-hover:opacity-100 hover:text-[#EF4444] hover:bg-white/5 transition cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              )
-            })}
-          </div>
-        )}
-      </section>
+      <MySignsPanel
+        signs={customSigns}
+        selectedGloss={selectedGloss}
+        busy={busy}
+        onRefresh={() => void refreshPersonalization()}
+        onResetAll={() => void handleResetAll()}
+        onSelect={goToSign}
+        onForget={(gloss) => void handleForgetSign(gloss)}
+      />
     </div>
   )
 }
